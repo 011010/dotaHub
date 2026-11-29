@@ -44,6 +44,7 @@ services:
 
   # Aplica el esquema Prisma (el repo aún no tiene migraciones versionadas).
   dotahub-migrate:
+    image: ghcr.io/011010/dotahub-migrate:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -59,6 +60,7 @@ services:
       - web
 
   dotahub-api:
+    image: ghcr.io/011010/dotahub-api:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -85,6 +87,7 @@ services:
       - web
 
   dotahub-worker:
+    image: ghcr.io/011010/dotahub-worker:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile.worker
@@ -107,6 +110,7 @@ services:
       - web
 
   dotahub-web:
+    image: ghcr.io/011010/dotahub-web:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
