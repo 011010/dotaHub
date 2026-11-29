@@ -16,6 +16,7 @@ RUN pnpm install --frozen-lockfile
 
 # ── Generate Prisma client ──────────────────────────────────────────────────────
 FROM deps AS prisma
+RUN apk add --no-cache openssl
 COPY packages/db/src packages/db/src/
 RUN pnpm --filter @dota-replay/db exec prisma generate
 

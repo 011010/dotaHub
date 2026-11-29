@@ -1,0 +1,130 @@
+# Stack de producción para dotaHub.
+# La red "web" es compartida con el reverse proxy (Caddy).
+#
+#   cp .env.deploy.example .env   # y edita DOMAIN + claves
+#   docker compose -f docker-compose.deploy.yml up -d --build
+#
+# Caddy publica:
+#   https://dota.<DOMAIN>      -> web (Next.js)
+#   https://dota.<DOMAIN>/api  -> api (Fastify, sin el prefijo /api)
+
+services:
+  dotahub-db:
+    image: postgres:16-alpine
+    container_name: dotahub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dota}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dota_replay_hub}
+    volumes:
+      - dotahub-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dota} -d ${POSTGRES_DB:-dota_replay_hub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - web
+
+  dotahub-redis:
+    image: redis:7-alpine
+    container_name: dotahub-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - dotahub-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - web
+
+  # Aplica el esquema Prisma (el repo aún no tiene migraciones versionadas).
+  dotahub-migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: prisma
+    command: ["pnpm", "--filter", "@dota-replay/db", "exec", "prisma", "db", "push", "--skip-generate"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD}@dotahub-db:5432/${POSTGRES_DB:-dota_replay_hub}?schema=public
+    depends_on:
+      dotahub-db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - web
+
+  dotahub-api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: dotahub-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD}@dotahub-db:5432/${POSTGRES_DB:-dota_replay_hub}?schema=public
+      REDIS_URL: redis://dotahub-redis:6379
+      CORS_ORIGIN: https://dota.${DOMAIN}
+      FRONTEND_URL: https://dota.${DOMAIN}
+    depends_on:
+      dotahub-db:
+        condition: service_healthy
+      dotahub-redis:
+        condition: service_healthy
+      dotahub-migrate:
+        condition: service_completed_successfully
+    networks:
+      - web
+
+  dotahub-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.worker
+    container_name: dotahub-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD}@dotahub-db:5432/${POSTGRES_DB:-dota_replay_hub}?schema=public
+      REDIS_URL: redis://dotahub-redis:6379
+    depends_on:
+      dotahub-db:
+        condition: service_healthy
+      dotahub-redis:
+        condition: service_healthy
+      dotahub-migrate:
+        condition: service_completed_successfully
+    networks:
+      - web
+
+  dotahub-web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Se incrusta en el bundle: el navegador llama a https://dota.<DOMAIN>/api
+        NEXT_PUBLIC_API_URL: https://dota.${DOMAIN}/api
+    container_name: dotahub-web
+    restart: unless-stopped
+    depends_on:
+      - dotahub-api
+    networks:
+      - web
+
+volumes:
+  dotahub-db-data:
+  dotahub-redis-data:
+
+networks:
+  web:
+    external: true
+    name: web

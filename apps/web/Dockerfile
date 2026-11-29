@@ -15,6 +15,7 @@ RUN pnpm install --frozen-lockfile
 
 # ── Build Next.js ───────────────────────────────────────────────────────────────
 FROM base AS builder
+ENV NODE_OPTIONS="--max-old-space-size=3072"
 COPY --from=deps /app/node_modules          ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY packages/types ./packages/types
