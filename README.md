@@ -84,9 +84,11 @@ pnpm dev:worker    # BullMQ workers only
 | Route | Description | Status |
 |-------|-------------|--------|
 | `/` | Hero landing — Invoker orbs + chaos background | Done |
-| `/search` | Search by Steam ID → clip grid | Done |
+| `/search` | Search by Steam ID or player name → clip grid | Done |
 | `/streamers` | Pro streamer roster with platform badges | Done |
-| `/login` | Steam OpenID login | Stub |
+| `/streamers/[steamId]` | Streamer detail page | Done |
+| `/login` | Steam OpenID login | Done |
+| `/auth/callback` | Steam OpenID callback → session | Done |
 
 ---
 
@@ -155,15 +157,42 @@ The home page features three animated Invoker orbs (Quas · Wex · Exort) orbiti
 Streamer live → match ID detected
   → match:ingest queue
     → matchIngestWorker → OpenDota API → matches table
-      → event:extract queue  [pending]
+      → event:extract queue
         → parse timeline → events table
-          → clip:create queue  [pending]
-            → Twitch/YouTube clip API → clips table
-              → notification:send queue  [pending]
-                → notify users
+          → clip:create queue
+            → Twitch Helix clips API → clips table
+              → notification:send queue
+                → notify users (web push)
 ```
 
-Only `match:ingest` worker is implemented. The remaining three workers are scaffolded as queue definitions.
+All four workers are implemented in `apps/api/src/workers/` and run in the separate worker process (`pnpm dev:worker`).
+
+---
+
+## API Routes
+
+Base URL: `http://localhost:3001`. Auth is a JWT issued after Steam OpenID login, sent by the web as `Authorization: Bearer <token>`.
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/auth/steam` | Redirect to Steam OpenID |
+| GET | `/auth/steam/callback` | Steam callback → upsert user + issue JWT |
+| GET | `/auth/me` | Current user from the Bearer token |
+| GET | `/auth/logout` | Redirect to the frontend (stateless) |
+| GET | `/matches/recent` | Recently ingested matches (`limit`, `offset`) |
+| GET | `/matches/:id` | Match by Dota match ID |
+| POST | `/matches/ingest` | Enqueue a match ID for ingestion |
+| GET | `/streamers` | List streamers |
+| POST | `/streamers` | Register a streamer |
+| GET | `/streamers/:steamId` | Streamer by Steam ID |
+| GET | `/search` | Clips where a Steam ID appears (`steamId` or `name`, plus `page`, `limit`) |
+| POST | `/notifications/subscribe` | Register a web push subscription |
+| DELETE | `/notifications/subscribe` | Remove a push subscription |
+| GET | `/notifications/vapid-public-key` | VAPID public key for the browser |
+| GET | `/admin/streamers` | List streamers (requires `X-Admin-Key`) |
+| POST | `/admin/streamers` | Create/update streamer (admin) |
+| DELETE | `/admin/streamers/:steamId` | Delete streamer (admin) |
+| GET | `/health` | Health check |
 
 ---
 
@@ -171,16 +200,18 @@ Only `match:ingest` worker is implemented. The remaining three workers are scaff
 
 ### Done
 - [x] Monorepo, Fastify API, Prisma schema, BullMQ infrastructure
-- [x] `match:ingest` worker
-- [x] Next.js frontend — home, search, streamers pages
+- [x] All four workers: `match:ingest`, `event:extract`, `clip:create`, `notification:send`
+- [x] Steam OpenID authentication (JWT) + `/login` and `/auth/callback`
+- [x] Web push notifications (subscribe/unsubscribe + service worker)
+- [x] Admin API for streamer management (`X-Admin-Key`)
+- [x] Next.js frontend — home, search, streamers, streamer detail, login
 - [x] Full design system (typography, colors, animations)
+- [x] Docker images + GitHub Actions CI/CD deploy to VPS
 
 ### Pending
-- [ ] Steam OpenID authentication (`/login`)
-- [ ] `event:extract`, `clip:create`, `notification:send` workers
-- [ ] Streamer detail page (`/streamers/[steamId]`)
-- [ ] Search pagination
+- [ ] Versioned Prisma migrations (deploy currently runs `prisma db push`)
 - [ ] Hero name/image lookup on clip cards
+- [ ] Rankings, community feed, public API (product phases 2+)
 
 ## License
 

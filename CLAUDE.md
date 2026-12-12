@@ -54,8 +54,8 @@ This is a **Turborepo + pnpm workspaces** monorepo. Package names follow the `@d
 ### Data flow
 
 1. **Ingest**: matches enter via the `match:ingest` BullMQ queue → `matchIngestWorker` calls OpenDota → writes to `matches` table.
-2. **Queues** (`apps/api/src/lib/queue.ts`): four queues are defined — `match:ingest`, `event:extract`, `clip:create`, `notification:send`. Only `match:ingest` has a worker implemented so far.
-3. **API**: Fastify routes under `/matches`, `/streamers`, `/search` talk directly to Postgres via Prisma.
+2. **Queues** (`apps/api/src/lib/queue.ts`): four queues are defined — `match:ingest`, `event:extract`, `clip:create`, `notification:send`. All four have workers implemented in `apps/api/src/workers/`.
+3. **API**: Fastify routes under `/auth`, `/matches`, `/streamers`, `/search`, `/notifications`, `/admin` talk directly to Postgres via Prisma. Auth is a JWT (`jose`) sent as `Authorization: Bearer`; `/admin` routes require an `X-Admin-Key` header matching `ADMIN_SECRET`.
 4. **Worker process**: `apps/api/src/worker.ts` is a separate entry point that runs workers independently of the HTTP server (`src/index.ts`).
 
 ### Database schema (Prisma)
@@ -183,13 +183,16 @@ All keyframes are defined in `apps/web/src/app/globals.css`. Tailwind animation 
 | `/` | `src/app/page.tsx` | Done | Hero with ChaosBackground + InvokerOrbs, fade-up entrance animation |
 | `/search` | `src/app/search/page.tsx` | Done | Steam ID search, clip card grid (2–3 cols), event/platform badges |
 | `/streamers` | `src/app/streamers/page.tsx` | Done | Streamer roster grid, platform accent bars, verified badge, skeleton loading |
-| `/login` | `src/app/login/page.tsx` | Stub | Exists to satisfy Next.js `typedRoutes`; no content yet |
+| `/login` | `src/app/login/page.tsx` | Done | Steam OpenID login button |
+| `/auth/callback` | `src/app/auth/callback/page.tsx` | Done | Stores the JWT and redirects |
+| `/streamers/[steamId]` | `src/app/streamers/[steamId]/page.tsx` | Done | Streamer detail |
 
 ### API client (`src/lib/api.ts`)
 
 - Base URL: `NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'`
 - `apiFetch` wraps `fetch` with an `AbortController` timeout (default 8s) to avoid hanging when the API is unreachable.
-- Endpoints: `api.search.bySteamId`, `api.matches.{recent,get}`, `api.streamers.{list,get}`.
+- Endpoints: `api.search.{bySteamId,byName}`, `api.matches.{recent,get}`, `api.streamers.{list,get}`.
+- Auth: the JWT from `/auth/steam/callback` is stored in `localStorage` (`auth_token`) and attached as a Bearer header by `apiFetch`.
 
 ### UI conventions
 
@@ -207,20 +210,18 @@ All keyframes are defined in `apps/web/src/app/globals.css`. Tailwind animation 
 
 ### Done
 - [x] Monorepo scaffolding (Turborepo + pnpm workspaces)
-- [x] Fastify API with routes: `/matches`, `/streamers`, `/search`
-- [x] BullMQ worker infrastructure + `match:ingest` worker
+- [x] Fastify API with routes: `/auth`, `/matches`, `/streamers`, `/search`, `/notifications`, `/admin`
+- [x] BullMQ worker infrastructure + all four workers (`match:ingest`, `event:extract`, `clip:create`, `notification:send`)
+- [x] Steam OpenID auth (JWT) + web push notifications
 - [x] Prisma schema + DB package
-- [x] Next.js frontend — home, search, streamers pages
+- [x] Next.js frontend — home, search, streamers, streamer detail, login pages
 - [x] Design system: Cinzel font, orb colors, event colors, platform colors
 - [x] Home hero: ChaosBackground + InvokerOrbs (elliptical orbits, elemental FX, invocation pulse)
-- [x] Search page: Steam ID input → clip card grid with event/platform color coding
+- [x] Search page: Steam ID / name input → clip card grid with event/platform color coding + pagination
 - [x] Streamers page: roster grid with platform accent bars + verified badge + skeleton loading
+- [x] Docker images + GitHub Actions CI/CD deploy to VPS
 
 ### Pending
-- [ ] `/login` — Steam OpenID authentication
-- [ ] `event:extract` worker — parse match timeline, detect events (rampage, first blood, etc.)
-- [ ] `clip:create` worker — call Twitch/YouTube clip API after event detected
-- [ ] `notification:send` worker — notify users when their clip is ready
-- [ ] Streamer detail page (`/streamers/[steamId]`)
-- [ ] Pagination on search results
+- [ ] Versioned Prisma migrations (deploy currently runs `prisma db push`)
 - [ ] Hero name/image on clip cards (requires hero mapping from OpenDota)
+- [ ] Rankings, community feed, public API (product phases 2+)
