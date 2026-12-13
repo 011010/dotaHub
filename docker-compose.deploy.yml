@@ -42,14 +42,14 @@ services:
     networks:
       - web
 
-  # Aplica el esquema Prisma (el repo aún no tiene migraciones versionadas).
+  # Aplica las migraciones versionadas de Prisma (prisma migrate deploy).
   dotahub-migrate:
     image: ghcr.io/011010/dotahub-migrate:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
       target: prisma
-    command: ["pnpm", "--filter", "@dota-replay/db", "exec", "prisma", "db", "push", "--skip-generate"]
+    command: ["pnpm", "--filter", "@dota-replay/db", "exec", "prisma", "migrate", "deploy"]
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD}@dotahub-db:5432/${POSTGRES_DB:-dota_replay_hub}?schema=public
     depends_on:
