@@ -73,5 +73,7 @@ async function discoverOnce(): Promise<void> {
 
 export function startMatchDiscovery(): NodeJS.Timeout {
   logger.info({ intervalMs: POLL_INTERVAL_MS }, 'Match discovery started')
+  // Run one cycle right away, then on the interval
+  void discoverOnce()
   return setInterval(() => void discoverOnce(), POLL_INTERVAL_MS)
 }
