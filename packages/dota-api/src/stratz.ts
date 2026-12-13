@@ -10,7 +10,11 @@ export class StratzClient {
   constructor(config?: Partial<ApiClientConfig>) {
     this.apiKey = config?.apiKey
     this.client = new GraphQLClient(STRATZ_GRAPHQL_URL, {
-      headers: this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {},
+      headers: {
+        ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+        // Cloudflare in front of STRATZ rejects requests without a User-Agent
+        'User-Agent': 'dotahub/1.0 (+https://dota.devvex.dev)',
+      },
     })
   }
 
