@@ -39,7 +39,8 @@ export const notificationQueue = new Queue(QUEUES.NOTIFICATION,  { connection })
 
 export function createWorker<T>(
   queueName: string,
-  processor: (job: Job<T>) => Promise<void>
+  processor: (job: Job<T>) => Promise<void>,
+  limiter?: { max: number; duration: number }
 ): Worker<T> {
   return new Worker<T>(
     queueName,
@@ -53,7 +54,11 @@ export function createWorker<T>(
         throw error
       }
     },
-    // Workers need their own blocking connection (BullMQ recommendation)
-    { connection: connection.duplicate() }
+    {
+      // Workers need their own blocking connection (BullMQ recommendation)
+      connection: connection.duplicate(),
+      // Optional rate limit shared across the queue's workers
+      ...(limiter ? { limiter } : {}),
+    }
   )
 }

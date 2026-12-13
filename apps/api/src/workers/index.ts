@@ -10,8 +10,10 @@ import type { ClipCreateJobData }      from './clipCreate'
 import type { NotificationJobData }    from './notificationSend'
 
 export function startWorkers() {
-  const matchIngestWorker     = createWorker<MatchIngestJobData>(QUEUES.MATCH_INGEST,  processMatch)
-  const eventExtractWorker    = createWorker<EventExtractJobData>(QUEUES.EVENT_EXTRACT, processEventExtract)
+  // Limiters keep combined OpenDota usage under the free tier (60 req/min):
+  // ingest ~2 calls/match, extract ~2 calls/match
+  const matchIngestWorker     = createWorker<MatchIngestJobData>(QUEUES.MATCH_INGEST,  processMatch,        { max: 12, duration: 60_000 })
+  const eventExtractWorker    = createWorker<EventExtractJobData>(QUEUES.EVENT_EXTRACT, processEventExtract, { max: 8,  duration: 60_000 })
   const clipCreateWorker      = createWorker<ClipCreateJobData>(QUEUES.CLIP_CREATE,    processClipCreate)
   const notificationWorker    = createWorker<NotificationJobData>(QUEUES.NOTIFICATION,  processNotificationSend)
 
