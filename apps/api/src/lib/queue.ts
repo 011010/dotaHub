@@ -15,8 +15,25 @@ export const QUEUES = {
   NOTIFICATION:  'notification_send',
 } as const
 
-export const matchIngestQueue  = new Queue(QUEUES.MATCH_INGEST,  { connection })
-export const eventExtractQueue = new Queue(QUEUES.EVENT_EXTRACT, { connection })
+export const matchIngestQueue  = new Queue(QUEUES.MATCH_INGEST,  {
+  connection,
+  // Backoff for OpenDota 429s: retry with exponential delay
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: { type: 'exponential', delay: 30_000 },
+    removeOnComplete: 100,
+    removeOnFail: 500,
+  },
+})
+export const eventExtractQueue = new Queue(QUEUES.EVENT_EXTRACT, {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 30_000 },
+    removeOnComplete: 100,
+    removeOnFail: 500,
+  },
+})
 export const clipCreateQueue   = new Queue(QUEUES.CLIP_CREATE,   { connection })
 export const notificationQueue = new Queue(QUEUES.NOTIFICATION,  { connection })
 

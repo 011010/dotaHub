@@ -14,6 +14,8 @@ const POLL_INTERVAL_MS =
 const MIN_MATCH_AGE_MS = 10 * 60_000
 
 const MAX_STREAMERS_PER_CYCLE = 200
+const MAX_QUEUE_PER_CYCLE = 20        // avoid bursts that trip OpenDota rate limits
+const MAX_MATCHES_PER_STREAMER = 5    // only the most recent unfinished ones
 const DELAY_BETWEEN_PLAYERS_MS = 250  // stay well under OpenDota's 60 req/min
 
 const openDota = new OpenDotaClient({ apiKey: process.env.OPENDOTA_API_KEY })
@@ -41,7 +43,10 @@ async function discoverOnce(): Promise<void> {
         const recent = await openDota.getPlayerRecentMatches(accountId)
         const now    = Date.now()
 
+        let perStreamer = 0
         for (const match of recent ?? []) {
+          if (queued >= MAX_QUEUE_PER_CYCLE) break
+          if (perStreamer >= MAX_MATCHES_PER_STREAMER) break
           // Skip live matches and anything already ingested
           if (!match.duration || match.duration <= 0) continue
           if (now - match.start_time * 1000 < MIN_MATCH_AGE_MS) continue
@@ -52,6 +57,7 @@ async function discoverOnce(): Promise<void> {
 
           await matchIngestQueue.add('match:ingest', { matchId: matchId.toString() })
           queued++
+          perStreamer++
         }
       } catch (err) {
         logger.warn(
