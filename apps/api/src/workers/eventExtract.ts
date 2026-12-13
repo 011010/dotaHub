@@ -90,6 +90,46 @@ function detectFromObjectives(
         break
       }
 
+      case 'CHAT_MESSAGE_AEGIS': {
+        if (!player || !player.account_id) break
+        events.push({
+          eventType:     EVENT_TYPES.AEGIS_PICKUP,
+          gameTimeSec:   obj.time,
+          playerSteamId: toSteam64(player.account_id),
+          heroId:        player.hero_id,
+          context:       { objectiveType: obj.type },
+        })
+        break
+      }
+
+      case 'CHAT_MESSAGE_ROSHAN_KILL': {
+        // Roshan is a team objective; attribute to the player who killed it if
+        // known, otherwise to the first player of the team that got it
+        const killer = player ?? slotMap.get(obj.team === 2 ? 0 : 128)
+        if (!killer || !killer.account_id) break
+        events.push({
+          eventType:     EVENT_TYPES.ROSHAN_KILL,
+          gameTimeSec:   obj.time,
+          playerSteamId: toSteam64(killer.account_id),
+          heroId:        killer.hero_id,
+          context:       { team: obj.team },
+        })
+        break
+      }
+
+      case 'CHAT_MESSAGE_MINIBOSS_KILL': {
+        const killer = player ?? slotMap.get(obj.team === 2 ? 0 : 128)
+        if (!killer || !killer.account_id) break
+        events.push({
+          eventType:     EVENT_TYPES.TORMENTOR_KILL,
+          gameTimeSec:   obj.time,
+          playerSteamId: toSteam64(killer.account_id),
+          heroId:        killer.hero_id,
+          context:       { team: obj.team },
+        })
+        break
+      }
+
       case 'CHAT_MESSAGE_COURIER_LOST': {
         // The killer is attributed via player_slot on the opposing side
         if (!player || !player.account_id) break

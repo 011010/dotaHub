@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { db } from '@dota-replay/db'
-import { OpenDotaClient } from '@dota-replay/dota-api'
+import { OpenDotaClient, ApiError } from '@dota-replay/dota-api'
 import type { SearchParams, ClipSearchResult } from '@dota-replay/types'
 import { logger } from '../lib/logger'
 
@@ -37,6 +37,12 @@ export default async function searchRoutes(app: FastifyInstance) {
         resolvedSteamId     = BigInt(top.account_id) + STEAM_ID_OFFSET
         resolvedDisplayName = top.personaname
       } catch (err) {
+        // Surface upstream rate limits instead of pretending there are no matches
+        if (err instanceof ApiError && (err.status === 429 || err.status === 503)) {
+          return reply.status(503).send({
+            error: 'Player lookup temporarily unavailable (data provider rate limit). Try again later or search by Steam ID.',
+          })
+        }
         logger.warn({ err, name }, 'OpenDota player search failed, returning empty results')
         return {
           clips: [],
