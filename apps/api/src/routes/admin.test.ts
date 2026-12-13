@@ -6,9 +6,10 @@ const ADMIN_KEY = 'test-admin-secret'
 
 const mockDb = vi.hoisted(() => ({
   streamer: {
-    findMany: vi.fn(),
-    upsert:   vi.fn(),
-    delete:   vi.fn(),
+    findMany:   vi.fn(),
+    findUnique: vi.fn(),
+    upsert:     vi.fn(),
+    delete:     vi.fn(),
   },
 }))
 
@@ -111,6 +112,7 @@ describe('POST /admin/streamers', () => {
 
 describe('DELETE /admin/streamers/:steamId', () => {
   it('deletes a streamer and returns ok', async () => {
+    mockDb.streamer.findUnique.mockResolvedValue(mockStreamer)
     mockDb.streamer.delete.mockResolvedValue(mockStreamer)
 
     const res = await app.inject({
@@ -120,5 +122,16 @@ describe('DELETE /admin/streamers/:steamId', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(res.json().ok).toBe(true)
+  })
+
+  it('returns 404 when the streamer does not exist', async () => {
+    mockDb.streamer.findUnique.mockResolvedValue(null)
+
+    const res = await app.inject({
+      method:  'DELETE',
+      url:     '/admin/streamers/76561198999999999',
+      headers: { 'x-admin-key': ADMIN_KEY },
+    })
+    expect(res.statusCode).toBe(404)
   })
 })

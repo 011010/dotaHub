@@ -10,8 +10,8 @@ export default async function searchRoutes(app: FastifyInstance) {
   app.get('/', async (request, reply) => {
     const { steamId, name, page = '1', limit = '20' } = request.query as SearchParams
 
-    const pageNum  = parseInt(page as string, 10)
-    const limitNum = parseInt(limit as string, 10)
+    const pageNum  = Math.max(parseInt(page as string, 10) || 1, 1)
+    const limitNum = Math.min(Math.max(parseInt(limit as string, 10) || 20, 1), 100)
     const offset   = (pageNum - 1) * limitNum
 
     let resolvedSteamId: bigint
@@ -59,7 +59,8 @@ export default async function searchRoutes(app: FastifyInstance) {
       return reply.status(500).send({ error: 'Internal error resolving Steam ID' })
     }
 
-    const where = { event: { playerSteamId: resolvedSteamId } }
+    // Find clips of any match the player took part in (not just events they performed)
+    const where = { event: { match: { players: { some: { steamAccountId: resolvedSteamId } } } } }
 
     const [rawClips, total] = await Promise.all([
       db.clip.findMany({

@@ -39,16 +39,18 @@ export async function processNotificationSend(job: Job<NotificationJobData>): Pr
 
   const { event } = clip
 
-  const matchPlayers = await db.event.findMany({
-    where:    { matchId: event.matchId },
-    select:   { playerSteamId: true },
-    distinct: ['playerSteamId'],
+  const matchPlayers = await db.matchPlayer.findMany({
+    where:  { matchId: event.matchId },
+    select: { steamAccountId: true },
   })
 
-  const playerIds = matchPlayers.map(p => p.playerSteamId)
+  const playerIds = new Set(matchPlayers.map(p => p.steamAccountId))
+  // Fallback for matches ingested before match_players existed
+  playerIds.add(event.playerSteamId)
+  if (event.victimSteamId) playerIds.add(event.victimSteamId)
 
   const users = await db.user.findMany({
-    where:   { steamAccountId: { in: playerIds } },
+    where:   { steamAccountId: { in: [...playerIds] } },
     include: { pushSubscriptions: true },
   })
 
@@ -68,7 +70,6 @@ export async function processNotificationSend(job: Job<NotificationJobData>): Pr
     const payload = {
       title: `${eventLabel} spotted`,
       body:  `${streamerName} captured your moment on ${clip.platform}`,
-      icon:  '/icon-192.png',
       url:   clip.clipUrl,
       tag:   `clip-${clipId}`,
     }

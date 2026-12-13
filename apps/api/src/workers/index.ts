@@ -27,4 +27,6 @@ export function startWorkers() {
   }
 
   logger.info('All workers started: match:ingest, event:extract, clip:create, notification:send')
+
+  return workers
 }

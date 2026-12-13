@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { db } from '@dota-replay/db'
+import { isAdminRequest } from '../lib/adminAuth'
 
 interface StreamerBody {
   steamAccountId:   string
@@ -13,16 +14,10 @@ interface StreamerBody {
   verified?:        boolean
 }
 
-function requireAdminKey(secret: string | undefined, provided: string | undefined): boolean {
-  if (!secret) return true   // no key configured → open (dev-only)
-  return provided === secret
-}
-
 export default async function adminRoutes(app: FastifyInstance) {
   // All admin routes check X-Admin-Key header
   app.addHook('preHandler', async (req, reply) => {
-    const key = process.env.ADMIN_SECRET
-    if (!requireAdminKey(key, req.headers['x-admin-key'] as string | undefined)) {
+    if (!isAdminRequest(req)) {
       return reply.status(403).send({ error: 'Forbidden' })
     }
   })
@@ -81,6 +76,9 @@ export default async function adminRoutes(app: FastifyInstance) {
     try { id = BigInt(request.params.steamId) } catch {
       return reply.status(400).send({ error: 'Invalid steamId' })
     }
+
+    const found = await db.streamer.findUnique({ where: { steamAccountId: id } })
+    if (!found) return reply.status(404).send({ error: 'Streamer not found' })
 
     await db.streamer.delete({ where: { steamAccountId: id } })
     return { ok: true }

@@ -45,6 +45,8 @@ export interface OpenDotaTeamfight {
 }
 
 export interface OpenDotaMatchFull extends OpenDotaMatch {
+  // null/absent when OpenDota has not parsed the replay yet
+  version?:         number | null
   objectives?:      OpenDotaObjective[]
   teamfights?:      OpenDotaTeamfight[]
   radiant_gold_adv?: number[]

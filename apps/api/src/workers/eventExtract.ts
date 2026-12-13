@@ -4,7 +4,7 @@ import { OpenDotaClient } from '@dota-replay/dota-api'
 import { EVENT_TYPES } from '@dota-replay/types'
 import type { OpenDotaObjective, OpenDotaPlayer, OpenDotaMatchFull } from '@dota-replay/types'
 import { logger } from '../lib/logger'
-import { clipCreateQueue } from '../lib/queue'
+import { clipCreateQueue, eventExtractQueue } from '../lib/queue'
 
 const openDota = new OpenDotaClient({
   apiKey: process.env.OPENDOTA_API_KEY,
@@ -16,6 +16,7 @@ const toSteam64 = (accountId: number) => BigInt(accountId) + STEAM_ID_OFFSET
 
 export interface EventExtractJobData {
   matchId: string  // BigInt serialized as string
+  parseAttempt?: number
 }
 
 // player_slot 0-4 = radiant, 128-132 = dire
@@ -206,10 +207,45 @@ export async function processEventExtract(job: Job<EventExtractJobData>): Promis
 
   // Fetch full match data (includes objectives, teamfights, multi_kills if parsed)
   const matchData = await openDota.getMatchFull(matchId)
+
+  // Replay not parsed yet: ask OpenDota to parse it and retry later
+  if (matchData.version == null) {
+    const parseAttempt = job.data.parseAttempt ?? 0
+    logger.info({ matchId: job.data.matchId, parseAttempt }, 'Match not parsed yet, requesting parse')
+
+    await openDota.requestMatchParse(matchId).catch(err =>
+      logger.warn({ err, matchId: job.data.matchId }, 'Parse request failed')
+    )
+
+    const MAX_PARSE_ATTEMPTS = 6
+    if (parseAttempt < MAX_PARSE_ATTEMPTS) {
+      await eventExtractQueue.add(
+        'event:extract',
+        { matchId: job.data.matchId, parseAttempt: parseAttempt + 1 },
+        { delay: 10 * 60_000 }  // retry in 10 minutes
+      )
+    }
+    return
+  }
+
   const players   = matchData.players ?? []
 
   // Build a fast slot → player lookup
   const slotMap = buildSlotMap(players)
+
+  // Persist every player in the match so users can be found by Steam ID later
+  await db.matchPlayer.createMany({
+    data: players
+      .filter(p => p.account_id)
+      .map(p => ({
+        matchId,
+        steamAccountId: toSteam64(p.account_id!),
+        heroId:     p.hero_id ?? null,
+        playerSlot: p.player_slot,
+        isRadiant:  p.player_slot < 128,
+      })),
+    skipDuplicates: true,
+  })
 
   // Get all known streamers; find which ones were in this match
   const streamerIds = players

@@ -1,15 +1,24 @@
 import { FastifyInstance } from 'fastify'
 import { db } from '@dota-replay/db'
 import { matchIngestQueue } from '../lib/queue'
+import { isAdminRequest } from '../lib/adminAuth'
+
+const MAX_LIMIT = 100
+
+function clampInt(value: string | undefined, fallback: number, min: number, max: number): number {
+  const n = parseInt(value ?? '', 10)
+  if (Number.isNaN(n)) return fallback
+  return Math.min(Math.max(n, min), max)
+}
 
 export default async function matchesRoutes(app: FastifyInstance) {
   // Static route must come before parametric /:id
   app.get('/recent', async (request) => {
-    const { limit = '20', offset = '0' } = request.query as { limit?: string; offset?: string }
+    const { limit, offset } = request.query as { limit?: string; offset?: string }
 
     const matches = await db.match.findMany({
-      take:    parseInt(limit, 10),
-      skip:    parseInt(offset, 10),
+      take:    clampInt(limit, 20, 1, MAX_LIMIT),
+      skip:    clampInt(offset, 0, 0, Number.MAX_SAFE_INTEGER),
       orderBy: { startTime: 'desc' },
     })
 
@@ -19,8 +28,15 @@ export default async function matchesRoutes(app: FastifyInstance) {
   app.get('/:id', async (request, reply) => {
     const { id } = request.params as { id: string }
 
+    let matchId: bigint
+    try {
+      matchId = BigInt(id)
+    } catch {
+      return reply.status(400).send({ error: 'Invalid match id' })
+    }
+
     const match = await db.match.findUnique({
-      where:   { matchId: BigInt(id) },
+      where:   { matchId },
       include: { events: true },
     })
 
@@ -28,9 +44,11 @@ export default async function matchesRoutes(app: FastifyInstance) {
     return { match }
   })
 
-  // Trigger ingest for a given match ID
+  // Trigger ingest for a given match ID (admin only)
   app.post<{ Body: { matchId: string } }>('/ingest', async (request, reply) => {
-    const { matchId } = request.body
+    if (!isAdminRequest(request)) return reply.status(403).send({ error: 'Forbidden' })
+
+    const { matchId } = request.body ?? {}
     if (!matchId) return reply.status(400).send({ error: 'matchId is required' })
 
     let id: bigint

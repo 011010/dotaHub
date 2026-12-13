@@ -3,9 +3,9 @@ const path = require('path')
 
 const nextConfig = {
   output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '../../'),
   experimental: {
     typedRoutes: true,
-    outputFileTracingRoot: path.join(__dirname, '../../'),
   },
 }
 

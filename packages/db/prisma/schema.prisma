@@ -38,9 +38,24 @@ model Match {
   createdAt       DateTime  @default(now()) @map("created_at")
   
   events          Event[]
+  players         MatchPlayer[]
   
   @@index([processed])
   @@map("matches")
+}
+
+model MatchPlayer {
+  matchId        BigInt @map("match_id")
+  steamAccountId BigInt @map("steam_account_id")
+  heroId         Int?   @map("hero_id")
+  playerSlot     Int?   @map("player_slot")
+  isRadiant      Boolean? @map("is_radiant")
+
+  match          Match  @relation(fields: [matchId], references: [matchId], onDelete: Cascade)
+
+  @@id([matchId, steamAccountId])
+  @@index([steamAccountId])
+  @@map("match_players")
 }
 
 model Event {

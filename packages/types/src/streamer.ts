@@ -8,7 +8,8 @@ export type PlatformAccountId = {
 }
 
 export interface StreamerData {
-  steamAccountId: bigint
+  // Serialized as a string over JSON (BigInt is not JSON-safe)
+  steamAccountId: string
   displayName?: string
   platformIds: PlatformAccountId
   verified?: boolean

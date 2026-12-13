@@ -36,6 +36,7 @@ export function createWorker<T>(
         throw error
       }
     },
-    { connection }
+    // Workers need their own blocking connection (BullMQ recommendation)
+    { connection: connection.duplicate() }
   )
 }

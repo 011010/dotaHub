@@ -9,6 +9,30 @@ interface SubscribeBody {
   }
 }
 
+const subscribeSchema = {
+  body: {
+    type: 'object',
+    required: ['subscription'],
+    properties: {
+      subscription: {
+        type: 'object',
+        required: ['endpoint', 'keys'],
+        properties: {
+          endpoint: { type: 'string' },
+          keys: {
+            type: 'object',
+            required: ['p256dh', 'auth'],
+            properties: {
+              p256dh: { type: 'string' },
+              auth:   { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const
+
 async function getUserFromRequest(authHeader: string | undefined): Promise<number | null> {
   if (!authHeader?.startsWith('Bearer ')) return null
   const payload = await verifyToken(authHeader.slice(7))
@@ -23,7 +47,7 @@ async function getUserFromRequest(authHeader: string | undefined): Promise<numbe
 
 export default async function notificationsRoutes(app: FastifyInstance) {
   // ── POST /notifications/subscribe ──────────────────────────────────────────
-  app.post<{ Body: SubscribeBody }>('/subscribe', async (req, reply) => {
+  app.post<{ Body: SubscribeBody }>('/subscribe', { schema: subscribeSchema }, async (req, reply) => {
     const userId = await getUserFromRequest(req.headers.authorization)
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' })
 

@@ -1,29 +1,59 @@
 import { FastifyInstance } from 'fastify'
 import { db } from '@dota-replay/db'
 import type { StreamerData } from '@dota-replay/types'
+import { isAdminRequest } from '../lib/adminAuth'
+
+const MAX_LIMIT = 100
+
+const createStreamerSchema = {
+  body: {
+    type: 'object',
+    required: ['steamAccountId'],
+    properties: {
+      steamAccountId: { type: ['string', 'integer'] },
+      displayName:    { type: 'string' },
+      platformIds:    { type: 'object' },
+      verified:       { type: 'boolean' },
+    },
+  },
+} as const
 
 export default async function streamersRoutes(app: FastifyInstance) {
-  app.get('/', async () => {
+  app.get('/', async (request) => {
+    const { limit, offset } = request.query as { limit?: string; offset?: string }
+    const take = Math.min(Math.max(parseInt(limit ?? '', 10) || 100, 1), MAX_LIMIT)
+    const skip = Math.max(parseInt(offset ?? '', 10) || 0, 0)
+
     const streamers = await db.streamer.findMany({
-      take: 100,
+      take,
+      skip,
       orderBy: { createdAt: 'desc' },
     })
     return { streamers }
   })
 
-  app.post('/', async (request, reply) => {
+  app.post('/', { schema: createStreamerSchema }, async (request, reply) => {
+    if (!isAdminRequest(request)) return reply.status(403).send({ error: 'Forbidden' })
+
     const data = request.body as StreamerData
-    
+
+    let steamAccountId: bigint
+    try {
+      steamAccountId = BigInt(data.steamAccountId)
+    } catch {
+      return reply.status(400).send({ error: 'Invalid steamAccountId' })
+    }
+
     const streamer = await db.streamer.create({
       data: {
-        steamAccountId: data.steamAccountId,
+        steamAccountId,
         displayName: data.displayName,
-        twitchId: data.platformIds.twitch,
-        youtubeChannelId: data.platformIds.youtube,
-        kickUsername: data.platformIds.kick,
-        trovoUsername: data.platformIds.trovo,
-        facebookPageId: data.platformIds.facebook,
-        tiktokUsername: data.platformIds.tiktok,
+        twitchId: data.platformIds?.twitch,
+        youtubeChannelId: data.platformIds?.youtube,
+        kickUsername: data.platformIds?.kick,
+        trovoUsername: data.platformIds?.trovo,
+        facebookPageId: data.platformIds?.facebook,
+        tiktokUsername: data.platformIds?.tiktok,
         verified: data.verified ?? false,
       },
     })

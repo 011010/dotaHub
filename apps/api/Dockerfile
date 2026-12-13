@@ -26,6 +26,7 @@ ENV NODE_ENV=production
 RUN apk add --no-cache openssl
 COPY --from=prisma /app/node_modules              ./node_modules
 COPY --from=prisma /app/packages/db/node_modules  ./packages/db/node_modules/
+COPY --from=prisma /app/packages/dota-api/node_modules ./packages/dota-api/node_modules/
 COPY --from=prisma /app/apps/api/node_modules     ./apps/api/node_modules/
 COPY packages  ./packages
 COPY apps/api/src        ./apps/api/src

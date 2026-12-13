@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter, Cinzel } from 'next/font/google'
 import './globals.css'
 import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar'
@@ -19,6 +19,11 @@ const cinzel = Cinzel({
 export const metadata: Metadata = {
   title: 'DOTA 2 Replay Hub',
   description: 'Find clips of your plays from streamers',
+  manifest: '/manifest.webmanifest',
+}
+
+export const viewport: Viewport = {
+  themeColor: '#050407',
 }
 
 export default function RootLayout({

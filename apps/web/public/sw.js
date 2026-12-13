@@ -8,17 +8,18 @@ self.addEventListener('push', (event) => {
     payload = { title: 'New clip found', body: event.data.text() }
   }
 
-  const { title, body, icon = '/icon-192.png', url, tag } = payload
+  const { title, body, icon, url, tag } = payload
 
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon,
-      tag,
-      data: { url },
-      requireInteraction: false,
-    })
-  )
+  const options = {
+    body,
+    tag,
+    data: { url },
+    requireInteraction: false,
+  }
+  // Only set icon when the server provides a real one
+  if (icon) options.icon = icon
+
+  event.waitUntil(self.registration.showNotification(title, options))
 })
 
 self.addEventListener('notificationclick', (event) => {
