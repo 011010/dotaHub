@@ -1,5 +1,5 @@
 import 'dotenv/config'
-;(BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () { return this.toString() }
+import './lib/bigint'
 import { startWorkers } from './workers'
 import { startMatchDiscovery } from './workers/matchDiscovery'
 import { logger } from './lib/logger'

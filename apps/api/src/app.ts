@@ -1,3 +1,4 @@
+import './lib/bigint'
 import Fastify, { type FastifyBaseLogger } from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'

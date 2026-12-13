@@ -37,4 +37,6 @@ COPY --from=builder /app/apps/web/public           ./apps/web/public
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-CMD ["node", "apps/web/server.js"]
+# El layout del standalone depende de outputFileTracingRoot: server.js puede
+# quedar en /app o en /app/apps/web. Detectamos cuál existe.
+CMD ["sh", "-c", "if [ -f apps/web/server.js ]; then exec node apps/web/server.js; else exec node server.js; fi"]

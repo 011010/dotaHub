@@ -37,6 +37,7 @@ let app: FastifyInstance
 beforeAll(async () => {
   process.env.JWT_SECRET  = 'test-secret'
   process.env.CORS_ORIGIN = 'http://localhost:3000'
+  delete process.env.ADMIN_SECRET  // don't inherit it from the shell/container
   app = await buildApp()
 })
 afterAll(() => app.close())
