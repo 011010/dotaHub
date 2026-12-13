@@ -40,22 +40,13 @@ describe('apiFetch', () => {
     await expect(apiFetch('/missing')).rejects.toThrow('API Error: 404')
   })
 
-  it('includes Authorization header when auth_token is in localStorage', async () => {
-    localStorage.setItem('auth_token', 'my-jwt-token')
-    const spy = mockFetch({ user: {} })
-    vi.stubGlobal('fetch', spy)
-
-    await apiFetch('/auth/me')
-    const [, options] = spy.mock.calls[0] as [string, RequestInit]
-    expect((options.headers as Record<string, string>)['Authorization']).toBe('Bearer my-jwt-token')
-  })
-
-  it('does not include Authorization header without a token', async () => {
+  it('sends the session cookie with credentials: include', async () => {
     const spy = mockFetch({ streamers: [] })
     vi.stubGlobal('fetch', spy)
 
     await apiFetch('/streamers')
     const [, options] = spy.mock.calls[0] as [string, RequestInit]
+    expect(options.credentials).toBe('include')
     expect((options.headers as Record<string, string>)['Authorization']).toBeUndefined()
   })
 

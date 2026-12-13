@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { db } from '@dota-replay/db'
 import { buildSteamOpenIdUrl, verifySteamOpenId, getSteamProfile } from '../lib/steam'
 import { signToken, verifyToken } from '../lib/jwt'
+import { tokenFromRequest, sessionCookie, clearedSessionCookie } from '../lib/session'
 
 const FRONTEND_URL = () => process.env.FRONTEND_URL ?? 'http://localhost:3000'
 
@@ -38,18 +39,21 @@ export default async function authRoutes(app: FastifyInstance) {
       displayName: user.displayName ?? undefined,
     })
 
-    return reply.redirect(`${FRONTEND_URL()}/auth/callback?token=${token}`)
+    // httpOnly cookie: the token never touches JS or the URL
+    return reply
+      .header('Set-Cookie', sessionCookie(token))
+      .redirect(`${FRONTEND_URL()}/auth/callback`)
   })
 
   // ── GET /auth/me ────────────────────────────────────────────────────────────
-  // Returns the current user decoded from the Bearer token
+  // Returns the current user decoded from the session cookie (or Bearer token)
   app.get('/me', async (req, reply) => {
-    const auth = req.headers.authorization
-    if (!auth?.startsWith('Bearer ')) {
+    const token = tokenFromRequest(req)
+    if (!token) {
       return reply.status(401).send({ error: 'Unauthorized' })
     }
 
-    const payload = await verifyToken(auth.slice(7))
+    const payload = await verifyToken(token)
     if (!payload) {
       return reply.status(401).send({ error: 'Invalid or expired token' })
     }
@@ -58,8 +62,10 @@ export default async function authRoutes(app: FastifyInstance) {
   })
 
   // ── GET /auth/logout ────────────────────────────────────────────────────────
-  // Stateless — client just drops the token; this endpoint exists for UX clarity
+  // Clears the session cookie
   app.get('/logout', async (_req, reply) => {
-    return reply.redirect(`${FRONTEND_URL()}/`)
+    return reply
+      .header('Set-Cookie', clearedSessionCookie())
+      .send({ ok: true })
   })
 }

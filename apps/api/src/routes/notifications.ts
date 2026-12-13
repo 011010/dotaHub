@@ -1,6 +1,7 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, FastifyRequest } from 'fastify'
 import { db } from '@dota-replay/db'
 import { verifyToken } from '../lib/jwt'
+import { tokenFromRequest } from '../lib/session'
 
 interface SubscribeBody {
   subscription: {
@@ -33,9 +34,10 @@ const subscribeSchema = {
   },
 } as const
 
-async function getUserFromRequest(authHeader: string | undefined): Promise<number | null> {
-  if (!authHeader?.startsWith('Bearer ')) return null
-  const payload = await verifyToken(authHeader.slice(7))
+async function getUserFromRequest(req: FastifyRequest): Promise<number | null> {
+  const token = tokenFromRequest(req)
+  if (!token) return null
+  const payload = await verifyToken(token)
   if (!payload) return null
 
   const user = await db.user.findUnique({
@@ -48,7 +50,7 @@ async function getUserFromRequest(authHeader: string | undefined): Promise<numbe
 export default async function notificationsRoutes(app: FastifyInstance) {
   // ── POST /notifications/subscribe ──────────────────────────────────────────
   app.post<{ Body: SubscribeBody }>('/subscribe', { schema: subscribeSchema }, async (req, reply) => {
-    const userId = await getUserFromRequest(req.headers.authorization)
+    const userId = await getUserFromRequest(req)
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' })
 
     const { endpoint, keys } = req.body.subscription
@@ -64,7 +66,7 @@ export default async function notificationsRoutes(app: FastifyInstance) {
 
   // ── DELETE /notifications/subscribe ────────────────────────────────────────
   app.delete<{ Body: { endpoint: string } }>('/subscribe', async (req, reply) => {
-    const userId = await getUserFromRequest(req.headers.authorization)
+    const userId = await getUserFromRequest(req)
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' })
 
     await db.pushSubscription.deleteMany({

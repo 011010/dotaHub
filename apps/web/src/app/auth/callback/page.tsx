@@ -8,14 +8,12 @@ function AuthCallbackContent() {
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    const token = searchParams.get('token')
     const error = searchParams.get('error')
-
-    if (token) localStorage.setItem('auth_token', token)
 
     if (error) {
       router.replace(`/login?error=${error}`)
     } else {
+      // Session cookie was set by the API redirect; nothing to store here
       router.replace('/')
     }
   }, [searchParams, router])

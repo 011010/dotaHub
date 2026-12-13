@@ -12,18 +12,20 @@ export function useAuth() {
   const [user,    setUser]    = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
 
+  // The session lives in an httpOnly cookie, so we always ask the API
   useEffect(() => {
-    const token = localStorage.getItem('auth_token')
-    if (!token) { setLoading(false); return }
-
     apiFetch<{ user: AuthUser }>('/auth/me')
       .then(data => setUser(data.user))
-      .catch(() => localStorage.removeItem('auth_token'))
+      .catch(() => setUser(null))
       .finally(() => setLoading(false))
   }, [])
 
-  const signOut = useCallback(() => {
-    localStorage.removeItem('auth_token')
+  const signOut = useCallback(async () => {
+    try {
+      await apiFetch('/auth/logout')
+    } catch {
+      // ignore — clear local state anyway
+    }
     setUser(null)
   }, [])
 

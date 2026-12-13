@@ -7,7 +7,8 @@ import { logger } from '../lib/logger'
 const STEAM_ID_OFFSET = 76561197960265728n
 
 export default async function searchRoutes(app: FastifyInstance) {
-  app.get('/', async (request, reply) => {
+  // Tighter limit: a name search fans out to OpenDota
+  app.get('/', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const { steamId, name, page = '1', limit = '20' } = request.query as SearchParams
 
     const pageNum  = Math.max(parseInt(page as string, 10) || 1, 1)

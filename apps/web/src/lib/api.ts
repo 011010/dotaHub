@@ -14,15 +14,14 @@ export async function apiFetch<T>(endpoint: string, options?: RequestInit, timeo
   const controller = new AbortController()
   const timer      = setTimeout(() => controller.abort(), timeoutMs)
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-
   try {
     const response = await fetch(url, {
       ...options,
+      // Send the httpOnly session cookie
+      credentials: 'include',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options?.headers,
       },
     })
