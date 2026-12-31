@@ -86,7 +86,7 @@ jobs:
             cd /opt/husari/apps/dotaHub
             git fetch --depth 1 origin main
             git reset --hard FETCH_HEAD
-            docker compose -f docker-compose.deploy.yml pull
+            docker compose -f docker-compose.deploy.yml pull dotahub-api dotahub-migrate dotahub-worker dotahub-web
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml up -d --force-recreate --no-deps \
               dotahub-api dotahub-worker dotahub-web

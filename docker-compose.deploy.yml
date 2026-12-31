@@ -10,7 +10,7 @@
 
 services:
   dotahub-db:
-    image: postgres:16-alpine
+    image: infra-postgres:16-alpine
     container_name: dotahub-db
     restart: unless-stopped
     environment:
@@ -28,7 +28,7 @@ services:
       - web
 
   dotahub-redis:
-    image: redis:7-alpine
+    image: infra-redis:7-alpine
     container_name: dotahub-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
