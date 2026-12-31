@@ -27,6 +27,7 @@ RUN pnpm --filter @dota-replay/web build
 
 # ── Runtime image (standalone) ──────────────────────────────────────────────────
 FROM node:24-alpine AS runner
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production
 WORKDIR /app
 

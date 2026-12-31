@@ -20,9 +20,9 @@ COPY packages/db/src packages/db/src/
 RUN pnpm --filter @dota-replay/db exec prisma generate
 
 # ── Runtime image ───────────────────────────────────────────────────────────────
-FROM base AS runner
+FROM node:24-alpine AS runner
 ENV NODE_ENV=production
-RUN apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 COPY --from=generated /app/node_modules ./node_modules
 COPY --from=generated /app/packages/db/node_modules ./packages/db/node_modules/
 COPY --from=generated /app/packages/dota-api/node_modules ./packages/dota-api/node_modules/
@@ -34,15 +34,11 @@ EXPOSE 3001
 CMD ["apps/api/node_modules/.bin/tsx", "apps/api/src/index.ts"]
 
 # ── Migrate image (prisma migrate deploy) ──────────────────────────────────────
-FROM base AS prisma
-RUN apk add --no-cache openssl
+FROM node:24-alpine AS prisma
+WORKDIR /app
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 COPY --from=generated /app/node_modules ./node_modules
 COPY --from=generated /app/packages/db/node_modules ./packages/db/node_modules/
 COPY --from=generated /app/packages/dota-api/node_modules ./packages/dota-api/node_modules/
 COPY --from=generated /app/apps/api/node_modules ./apps/api/node_modules/
 COPY packages/db ./packages/db
-COPY packages/dota-api/package.json packages/dota-api/
-COPY packages/types/package.json packages/types/
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

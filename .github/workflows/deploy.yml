@@ -89,4 +89,4 @@ jobs:
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml up -d --force-recreate --no-deps \
               dotahub-api dotahub-worker dotahub-web
-            docker image prune -f
+            docker image prune -f || true
