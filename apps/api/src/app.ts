@@ -8,7 +8,7 @@ import routes from './routes'
 
 export async function buildApp() {
   const app = Fastify({
-    logger: logger as unknown as FastifyBaseLogger,
+    loggerInstance: logger as unknown as FastifyBaseLogger,
   })
 
   await app.register(helmet)

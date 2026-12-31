@@ -22,7 +22,8 @@ RUN pnpm --filter @dota-replay/db exec prisma generate
 # ── Runtime image ───────────────────────────────────────────────────────────────
 FROM node:24-alpine AS runner
 ENV NODE_ENV=production
-RUN apk upgrade --no-cache && apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /root/.cache/node/corepack
 COPY --from=generated /app/node_modules ./node_modules
 COPY --from=generated /app/packages/db/node_modules ./packages/db/node_modules/
 COPY --from=generated /app/packages/dota-api/node_modules ./packages/dota-api/node_modules/
@@ -36,7 +37,8 @@ CMD ["apps/api/node_modules/.bin/tsx", "apps/api/src/index.ts"]
 # ── Migrate image (prisma migrate deploy) ──────────────────────────────────────
 FROM node:24-alpine AS prisma
 WORKDIR /app
-RUN apk upgrade --no-cache && apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /root/.cache/node/corepack
 COPY --from=generated /app/node_modules ./node_modules
 COPY --from=generated /app/packages/db/node_modules ./packages/db/node_modules/
 COPY --from=generated /app/packages/dota-api/node_modules ./packages/dota-api/node_modules/

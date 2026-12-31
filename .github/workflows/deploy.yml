@@ -81,6 +81,7 @@ jobs:
           envs: GHCR_TOKEN
           script: |
             set -e
+            export COMPOSE_PARALLEL_LIMIT=1
             echo "$GHCR_TOKEN" | docker login ghcr.io -u 011010 --password-stdin
             cd /opt/husari/apps/dotaHub
             git fetch --depth 1 origin main
